@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { chatApi } from '../api/chat';
 import Loading from '../components/Loading';
 import Icon from '../components/Icon';
+
+const AssistantMessage = lazy(() => import('../components/AssistantMessage'));
 
 const TEXTAREA_MIN_HEIGHT = 52;
 const TEXTAREA_MAX_HEIGHT = 140;
@@ -380,7 +382,7 @@ export default function ChatPage() {
         <div className="message-list" ref={messageListRef} aria-live="polite" aria-busy={loading}>
           {messages.length ? messages.map((message, index) => <article key={`${message.id || index}`} className={`message ${message.role === 'user' ? 'from-user' : 'from-agent'}`}>
             <div className="avatar"><Icon name={message.role === 'user' ? 'user' : 'spark'} size={18} /></div>
-            <div className="message-content"><span className="message-author">{message.role === 'user' ? '你' : 'DocTrail'}</span><div className="message-bubble">{message.content || (message.pending ? <Loading label="正在思考" /> : '')}</div>
+            <div className="message-content"><span className="message-author">{message.role === 'user' ? '你' : 'DocTrail'}</span><div className="message-bubble">{message.content ? (message.role === 'assistant' ? <Suspense fallback={message.content}><AssistantMessage content={message.content} /></Suspense> : message.content) : (message.pending ? <Loading label="正在思考" /> : '')}</div>
               <SourceList sources={message.sources} />
               <div className="message-meta"><time>{fmt(message.createdAt)}</time>{message.role === 'assistant' && message.id && !message.pending && <div className="message-actions" aria-label="消息反馈"><button className={`feedback-button ${message.feedback === 'up' ? 'active' : ''}`} onClick={() => submitFeedback(message, 'up')} disabled={Boolean(feedbackLoading)} aria-label="赞同" aria-pressed={message.feedback === 'up'}><Icon name="thumbUp" size={15} /></button><button className={`feedback-button ${message.feedback === 'down' ? 'active' : ''}`} onClick={() => submitFeedback(message, 'down')} disabled={Boolean(feedbackLoading)} aria-label="不赞同" aria-pressed={message.feedback === 'down'}><Icon name="thumbDown" size={15} /></button>{feedbackLoading?.startsWith(`${message.id}:`) && <span className="feedback-saving">保存中...</span>}</div>}</div>
             </div>

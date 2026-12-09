@@ -171,6 +171,33 @@ def test_ask_service_runs_generation_step_without_calling_model_when_retrieval_i
     assert result.tool_calls[0].output == {"matches": 0, "documents": [], "chunks": []}
 
 
+def test_multi_question_retrieval_includes_subject_specific_rule_and_deduplicates():
+    batch_id = uuid4()
+    public_rule = ActiveChunk(1, 46, batch_id, 0, "第四条 财政收入执收单位隐瞒应缴收入，给予处分。", "条例.docx")
+    enterprise_rule = ActiveChunk(2, 46, batch_id, 1, "第十三条 企业隐瞒应缴收入，罚款10%以上30%以下。", "条例.docx")
+    calls = []
+
+    class Documents:
+        def retrieve(self, question, *, top_k):
+            calls.append(question)
+            chunk = enterprise_rule if question == "《条例》 企业隐瞒收入" else public_rule
+            point = VectorPoint(chunk.chunk_id, chunk.doc_id, chunk.batch_id, chunk.chunk_index, chunk.content, [])
+            return [(VectorMatch(0.9, point), chunk)]
+
+    answer_model = CapturingAnswerModel()
+    question = "依据《条例》回答：① 企业隐瞒收入；② 执收单位隐瞒收入"
+    result = AskService(Documents(), answer_model).ask(
+        question, request_id=uuid4(), run_id=uuid4(), trace_id=uuid4(), conversation_id=321, user_id=7,
+    )
+    assert calls == ["《条例》 企业隐瞒收入", "《条例》 执收单位隐瞒收入", question]
+    assert enterprise_rule.content in answer_model.context
+    assert public_rule.content in answer_model.context
+    assert answer_model.context.count("[条例.docx#0]") == 1
+    assert len(result.sources) == 2
+    assert len(result.tool_calls) == 3
+    assert all(call.status == AgentToolCallStatus.COMPLETED for call in result.tool_calls)
+
+
 def test_ask_service_routes_enumerated_greeting_without_retrieval_or_model_call() -> None:
     class UnexpectedDocumentService:
         def retrieve(self, question: str, *, top_k: int):

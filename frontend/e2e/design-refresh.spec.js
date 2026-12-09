@@ -66,6 +66,29 @@ async function mockWorkspace(page, { admin = false, empty = false, error = false
 }
 
 for (const viewport of [{ width: 1440, height: 960 }, { width: 390, height: 844 }]) {
+  test(`assistant Markdown ${viewport.width}px renders history and keeps user text literal`, async ({ page }, testInfo) => {
+    const mock = await mockWorkspace(page);
+    await page.setViewportSize(viewport);
+    await page.route('**/api/chat/messages?**', route => route.fulfill({ json: success([
+      { id: 10, role: 'user', content: '**这是用户输入**', createdAt },
+      { id: 11, role: 'assistant', content: '**① 企业隐瞒收入**\n\n- 单位罚款：10%以上、30%以下。（第十三条）\n- 责任人员罚款：3000元以上、5万元以下。\n\n| 事项 | 依据 |\n| --- | --- |\n| 企业 | 第十三条 |\n\n```text\n**代码保持原样**\n```\n\n<script>window.markdownExecuted = true</script>\n\n[链接](javascript:alert(1))', sources: [], createdAt },
+    ]) }));
+    await page.goto('/chat');
+    await page.getByRole('button', { name: /从知识中发现新的可能/ }).click();
+    const answer = page.locator('.assistant-markdown');
+    await expect(answer.locator('strong')).toHaveText('① 企业隐瞒收入');
+    await expect(answer.locator('li')).toHaveCount(2);
+    await expect(answer.getByRole('table')).toBeVisible();
+    await expect(answer.locator('pre code')).toHaveText('**代码保持原样**\n');
+    await expect(page.locator('.from-user .message-bubble')).toHaveText('**这是用户输入**');
+    await expect(answer.locator('script')).toHaveCount(0);
+    expect(await page.evaluate(() => window.markdownExecuted)).toBeUndefined();
+    expect(await answer.locator('a').getAttribute('href')).not.toMatch(/^javascript:/i);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(mock.unexpected).toEqual([]);
+    expect(mock.writes).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath('markdown-answer.png'), fullPage: true });
+  });
   for (const path of ['/login', '/register', '/admin/login', '/chat', '/knowledge', '/admin/dashboard', '/admin/knowledge', '/admin/agent-runs']) {
     test(`design ${viewport.width}px ${path}`, async ({ page }, testInfo) => {
       const errors = [];

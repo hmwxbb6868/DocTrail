@@ -96,6 +96,7 @@ flowchart LR
 ## 实现细节
 
 - **文档入库与引用**。支持 PDF、DOCX、TXT、Markdown。文档异步解析并建立索引。知识问答将检索到的文本片段交给 DeepSeek，界面按文档 ID 合并引用，避免同一文件重复显示。 [文档解析](python-service/core/parser.py) · [引用展示](frontend/src/pages/ChatPage.jsx)
+- **多项提问与回答排版**。带圈号或分行数字编号的多个问题会分别检索，再合并去重后的证据。模型按主体、行为及适用条件核对依据，回答支持 Markdown 列表、加粗和表格。 [分题检索](python-service/core/retrieval_queries.py) · [回答生成](python-service/application/ask_service.py) · [页面渲染](frontend/src/components/AssistantMessage.jsx)
 - **问答路由与审计**。知识问答依次执行检索和生成，日常对话走独立的回复步骤。Java 用请求 ID 做幂等处理，并持久化 Agent 运行、步骤和工具调用。 [Agent 计划](python-service/agent/planner.py) · [问答服务](src/main/java/com/doctrail/service/impl/StageTwoMessageServiceImpl.java)
 - **仪表盘口径**。文档数只统计已处理完成的文档，问答数统计已结束请求，成功率按「成功运行 ÷ 已结束运行」计算。 [统计查询](src/main/java/com/doctrail/mapper/DashboardStatsMapper.java)
 
